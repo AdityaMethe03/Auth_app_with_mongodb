@@ -2,6 +2,7 @@ package com.authentication.auth_app_backend.security.config;
 
 import com.authentication.auth_app_backend.common.dtos.ApiErrorDto;
 import com.authentication.auth_app_backend.config.SecurityUrls;
+import com.authentication.auth_app_backend.security.CookieAuthOriginFilter;
 import com.authentication.auth_app_backend.security.JwtAuthenticationFilter;
 import com.authentication.auth_app_backend.security.OAuth2SuccessHandler;
 import com.authentication.auth_app_backend.security.TenantContextFilter;
@@ -24,6 +25,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.*;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -36,6 +38,7 @@ public class SecurityConfig {
 
   private final JwtAuthenticationFilter jwtAuthenticationFilter;
   private final TenantContextFilter tenantContextFilter;
+  private final CookieAuthOriginFilter cookieAuthOriginFilter;
   private final OAuth2SuccessHandler oAuth2SuccessHandler;
   private final ObjectMapper objectMapper;
 
@@ -80,6 +83,7 @@ public class SecurityConfig {
                           response.setHeader("X-Request-Id", apiError.requestId());
                           response.getWriter().write(objectMapper.writeValueAsString(apiError));
                         })))
+        .addFilterBefore(cookieAuthOriginFilter, SecurityContextHolderFilter.class)
         .addFilterBefore(tenantContextFilter, UsernamePasswordAuthenticationFilter.class)
         .addFilterAfter(jwtAuthenticationFilter, TenantContextFilter.class);
 

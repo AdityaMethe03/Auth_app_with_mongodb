@@ -1,7 +1,6 @@
 package com.authentication.auth_app_backend.modules.auth;
 
 import com.authentication.auth_app_backend.modules.auth.dto.LoginRequest;
-import com.authentication.auth_app_backend.modules.auth.dto.RefreshTokenRequest;
 import com.authentication.auth_app_backend.modules.auth.dto.TokenResponse;
 import com.authentication.auth_app_backend.modules.auth.refreshtoken.RefreshToken;
 import com.authentication.auth_app_backend.modules.auth.refreshtoken.RefreshTokenRepository;
@@ -25,7 +24,6 @@ import java.util.*;
 import lombok.AllArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -102,10 +100,7 @@ public class AuthController {
 
     TokenResponse tokenResponse =
         TokenResponse.of(
-            accessToken,
-            refreshToken,
-            jwtService.getAccessTtlSeconds(),
-            userResponseMapper.toResponse(user));
+            accessToken, jwtService.getAccessTtlSeconds(), userResponseMapper.toResponse(user));
     return ResponseEntity.ok(tokenResponse);
   }
 
@@ -121,13 +116,11 @@ public class AuthController {
   // Api to renew access and refresh token
   @PostMapping("/refresh")
   public ResponseEntity<TokenResponse> refreshToken(
-      @RequestBody(required = false) RefreshTokenRequest body,
-      HttpServletRequest request,
-      HttpServletResponse response) {
+      HttpServletRequest request, HttpServletResponse response) {
 
     // This method will read the refresh token from the request header or body
     String refreshToken =
-        readRefreshTokenFromRequest(body, request)
+        readRefreshTokenFromCookie(request)
             .orElseThrow(() -> new BadCredentialsException("Refresh token is missing."));
 
     if (!jwtService.isRefreshToken(refreshToken)) {
@@ -197,14 +190,13 @@ public class AuthController {
     return ResponseEntity.ok(
         TokenResponse.of(
             newAccessToken,
-            newRefreshToken,
             jwtService.getAccessTtlSeconds(),
             userResponseMapper.toResponse(storedUser)));
   }
 
   @PostMapping("/logout")
   public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
-    readRefreshTokenFromRequest(null, request)
+    readRefreshTokenFromCookie(request)
         .ifPresent(
             token -> {
               try {
@@ -232,45 +224,14 @@ public class AuthController {
     return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
   }
 
-  private Optional<String> readRefreshTokenFromRequest(
-      RefreshTokenRequest body, HttpServletRequest request) {
+  private Optional<String> readRefreshTokenFromCookie(HttpServletRequest request) {
     // 1. prefer reading the refresh token from a cookie
     if (request.getCookies() != null) {
-      Optional<String> fromCookie =
-          Arrays.stream(request.getCookies())
-              .filter((Cookie c) -> cookieService.getRefreshTokenCookieName().equals(c.getName()))
-              .map(Cookie::getValue)
-              .filter((String v) -> !v.isBlank())
-              .findFirst();
-
-      if (fromCookie.isPresent()) {
-        return fromCookie;
-      }
-    }
-    // 2. body
-    if (body != null && body.refreshToken() != null && !body.refreshToken().isBlank()) {
-      return Optional.of(body.refreshToken());
-    }
-
-    // 3. custom header
-    String refreshHeader = request.getHeader("X-Refresh-Token");
-    if (refreshHeader != null && !refreshHeader.isBlank()) {
-      return Optional.of(refreshHeader.trim());
-    }
-
-    // 4. Authorization = Bearer <token> (token is Refresh Token)
-    String authHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
-    if (authHeader != null && authHeader.regionMatches(true, 0, "Bearer", 0, 7)) {
-      String candidate = authHeader.substring(7).trim();
-      if (!candidate.isEmpty()) {
-        try {
-          if (jwtService.isRefreshToken(candidate)) {
-            return Optional.of(candidate);
-          }
-        } catch (Exception ignored) {
-
-        }
-      }
+      return Arrays.stream(request.getCookies())
+          .filter((Cookie c) -> cookieService.getRefreshTokenCookieName().equals(c.getName()))
+          .map(Cookie::getValue)
+          .filter((String v) -> !v.isBlank())
+          .findFirst();
     }
 
     return Optional.empty();
@@ -286,7 +247,7 @@ public class AuthController {
   public ResponseEntity<Void> logoutAllSessions(
       HttpServletRequest request, HttpServletResponse response) {
     String tokenOwner =
-        readRefreshTokenFromRequest(null, request)
+        readRefreshTokenFromCookie(request)
             .map(
                 token -> {
                   try {

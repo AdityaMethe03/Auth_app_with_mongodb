@@ -160,6 +160,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
     cookieService.attachRefreshCookie(
         response, refreshToken, (int) jwtService.getRefreshTtlSeconds());
+    cookieService.addNoStoreHeaders(response);
 
     //    response.getWriter().write("Login successful");
     response.sendRedirect(

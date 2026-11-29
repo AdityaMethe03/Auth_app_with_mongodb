@@ -40,7 +40,6 @@ security.jwt.access-ttl-seconds=${JWT_ACCESS_TTL_SECONDS:3600}
 security.jwt.refresh-ttl-seconds=${JWT_REFRESH_TTL_SECONDS:86400}
 security.jwt.refresh-token-cookie-name=${JWT_REFRESH_COOKIE_NAME:refreshToken}
 security.jwt.cookie-secure=${JWT_COOKIE_SECURE:true}
-security.jwt.cookie-http-only=${JWT_COOKIE_HTTP_ONLY:true}
 security.jwt.cookie-same-site=${JWT_COOKIE_SAME_SITE:lax}
 security.jwt.cookie-domain=${JWT_COOKIE_DOMAIN:localhost}
 
