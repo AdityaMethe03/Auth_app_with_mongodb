@@ -88,6 +88,7 @@ public class TenantServiceImpl implements TenantService {
       throw new AccessDeniedException("Only the platform administrator can view tenants.");
     }
     return tenantRepository.findAllByOrderByNameAsc().stream()
+        .filter(tenant -> !TenantContext.SYSTEM_TENANT_ID.equalsIgnoreCase(tenant.getTenantCode()))
         .map(
             tenant ->
                 TenantResponseDto.builder()

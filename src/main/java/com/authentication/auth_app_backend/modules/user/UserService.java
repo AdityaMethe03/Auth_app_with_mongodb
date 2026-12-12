@@ -22,7 +22,7 @@ public interface UserService {
   UserResponseDto getUserById(String userId);
 
   // get all users
-  Iterable<UserResponseDto> getAllUsers();
+  Iterable<UserResponseDto> getAllUsers(String tenantId);
 
   // update user
   UserResponseDto updateUserProfile(UserProfileDto user, String userId);

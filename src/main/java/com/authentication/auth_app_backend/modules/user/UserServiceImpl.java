@@ -243,13 +243,32 @@ public class UserServiceImpl implements UserService {
 
   @Override
   @Transactional(readOnly = true)
-  public Iterable<UserResponseDto> getAllUsers() {
-    String tenantId = TenantContext.getTenantId();
-    var users =
-        TenantContext.SYSTEM_TENANT_ID.equals(tenantId) && TenantContext.isPlatformAdmin()
-            ? userRepository.findAll()
-            : userRepository.findAllByTenantId(tenantId);
-    return users.stream().map(userResponseMapper::toResponse).toList();
+  public Iterable<UserResponseDto> getAllUsers(String requestedTenantId) {
+    String tenantId = validateLookupTenant(requestedTenantId);
+    var users = userRepository.findAllByTenantId(tenantId);
+    return users.stream()
+        .filter(
+            user ->
+                (user.getRoles() == null || !user.getRoles().contains(UserRole.SUDO_ADMIN.name()))
+                    && !TenantContext.SUDO_ADMIN_EMAIL.equalsIgnoreCase(user.getEmail()))
+        .map(userResponseMapper::toResponse)
+        .toList();
+  }
+
+  private String validateLookupTenant(String requestedTenantId) {
+    if (requestedTenantId == null || requestedTenantId.isBlank()) {
+      throw new IllegalArgumentException("A tenant code is required.");
+    }
+    var tenant =
+        tenantRepository
+            .findByTenantCodeIgnoreCase(requestedTenantId.trim())
+            .orElseThrow(() -> new ResourceNotFoundException("Tenant was not found."));
+    String authenticatedTenantId = TenantContext.getAuthenticatedTenantId();
+    if (!TenantContext.isPlatformAdmin()
+        && !tenant.getTenantCode().equalsIgnoreCase(authenticatedTenantId)) {
+      throw new AccessDeniedException("You cannot view users from another tenant.");
+    }
+    return tenant.getTenantCode();
   }
 
   @Override

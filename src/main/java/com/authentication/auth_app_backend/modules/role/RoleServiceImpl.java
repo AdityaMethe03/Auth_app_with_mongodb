@@ -5,6 +5,7 @@ import com.authentication.auth_app_backend.common.exceptions.ResourceNotFoundExc
 import com.authentication.auth_app_backend.modules.role.dto.RoleDto;
 import com.authentication.auth_app_backend.modules.role.enums.RoleStatusEnum;
 import com.authentication.auth_app_backend.modules.role.enums.UserRole;
+import com.authentication.auth_app_backend.modules.tenant.TenantRepository;
 import com.authentication.auth_app_backend.modules.user.User;
 import com.authentication.auth_app_backend.modules.user.UserRepository;
 import com.authentication.auth_app_backend.security.TenantContext;
@@ -23,6 +24,7 @@ public class RoleServiceImpl implements RoleService {
   private final ModelMapper modelMapper;
   private final RoleRepository roleRepository;
   private final UserRepository userRepository;
+  private final TenantRepository tenantRepository;
 
   @Override
   @Transactional
@@ -71,6 +73,12 @@ public class RoleServiceImpl implements RoleService {
         roleRepository
             .findByTenantIdAndId(tenantId, roleId)
             .orElseThrow(() -> new ResourceNotFoundException("Role not found with given id"));
+
+    if (UserRole.SYS_ADMIN.name().equalsIgnoreCase(existingRole.getIdentifier())
+        && !TenantContext.isPlatformAdmin()) {
+      throw new AccessDeniedException(
+          "Only the platform administrator can change the SYS_ADMIN role.");
+    }
 
     validateSudoAdminRoleScope(tenantId, roleDto.getIdentifier(), existingRole.getIdentifier());
 
@@ -138,13 +146,24 @@ public class RoleServiceImpl implements RoleService {
 
   @Override
   @Transactional(readOnly = true)
-  public Iterable<RoleDto> getAllRoles() {
-    String tenantId = TenantContext.getTenantId();
-    var roles =
-        TenantContext.SYSTEM_TENANT_ID.equals(tenantId) && TenantContext.isPlatformAdmin()
-            ? roleRepository.findAll()
-            : roleRepository.findAllByTenantId(tenantId);
-    return roles.stream().map(role -> modelMapper.map(role, RoleDto.class)).toList();
+  public Iterable<RoleDto> getAllRoles(String requestedTenantId) {
+    if (requestedTenantId == null || requestedTenantId.isBlank()) {
+      throw new IllegalArgumentException("A tenant code is required.");
+    }
+    var tenant =
+        tenantRepository
+            .findByTenantCodeIgnoreCase(requestedTenantId.trim())
+            .orElseThrow(() -> new ResourceNotFoundException("Tenant was not found."));
+    String tenantId = tenant.getTenantCode();
+    String authenticatedTenantId = TenantContext.getAuthenticatedTenantId();
+    if (!TenantContext.isPlatformAdmin() && !tenantId.equalsIgnoreCase(authenticatedTenantId)) {
+      throw new AccessDeniedException("You cannot view roles from another tenant.");
+    }
+    var roles = roleRepository.findAllByTenantId(tenantId);
+    return roles.stream()
+        .filter(role -> !UserRole.SUDO_ADMIN.name().equalsIgnoreCase(role.getIdentifier()))
+        .map(role -> modelMapper.map(role, RoleDto.class))
+        .toList();
   }
 
   @Override

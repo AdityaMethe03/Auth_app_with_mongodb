@@ -59,7 +59,7 @@ public class RoleController {
 
   @GetMapping(value = "/lookup/search/all")
   @PreAuthorize("hasAuthority('ROLE:READ')")
-  public ResponseEntity<Iterable<RoleDto>> getAllRoles() {
-    return ResponseEntity.ok(roleService.getAllRoles());
+  public ResponseEntity<Iterable<RoleDto>> getAllRoles(@RequestParam String tenantId) {
+    return ResponseEntity.ok(roleService.getAllRoles(tenantId));
   }
 }

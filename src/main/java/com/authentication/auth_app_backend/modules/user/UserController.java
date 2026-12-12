@@ -92,7 +92,7 @@ public class UserController {
 
   @GetMapping(value = "/lookup/search/all")
   @PreAuthorize("hasAuthority('USER:READ')")
-  public ResponseEntity<Iterable<UserResponseDto>> getAllUsers() {
-    return ResponseEntity.ok(userService.getAllUsers());
+  public ResponseEntity<Iterable<UserResponseDto>> getAllUsers(@RequestParam String tenantId) {
+    return ResponseEntity.ok(userService.getAllUsers(tenantId));
   }
 }

@@ -18,7 +18,7 @@ public interface RoleService {
   RoleDto getRoleById(String roleId);
 
   // get all roles
-  Iterable<RoleDto> getAllRoles();
+  Iterable<RoleDto> getAllRoles(String tenantId);
 
   RoleDto updateRoleStatusById(RoleStatusEnum status, String roleId);
 }
